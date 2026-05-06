@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ilmpots — assistant de vérification de déclaration</title>
+  <style>
+    :root{
+      --bg:#0b1220; --card:#111a2e; --muted:#93a4c7; --text:#eaf0ff;
+      --accent:#7c5cff; --accent2:#20d3c2; --warn:#ffb020; --bad:#ff4d6d; --ok:#2be37b;
+      --border:rgba(255,255,255,.10);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius:18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(1200px 600px at 20% 0%, rgba(124,92,255,.25), transparent 55%),
+                         radial-gradient(900px 500px at 80% 10%, rgba(32,211,194,.18), transparent 55%),
+                         var(--bg);
+         color:var(--text); font-family:var(--sans); line-height:1.35;}
+    a{color:inherit}
+    .wrap{max-width:1100px;margin:0 auto;padding:22px 16px 36px}
+    header{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+    .title{display:flex;flex-direction:column;gap:6px}
+    h1{font-size:24px;margin:0;font-weight:800;letter-spacing:.2px}
+    .subtitle{color:var(--muted);font-size:14px;max-width:70ch}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);
+          border-radius:999px;background:rgba(255,255,255,.03)}
+    .pill b{font-family:var(--mono);font-size:12px}
+
+    .grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+    @media (min-width: 980px){.grid{grid-template-columns: 1.1fr .9fr}}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+          border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow);}
+    .card .hd{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .card .hd h2{margin:0;font-size:16px}
+    .card .bd{padding:14px 16px}
+
+    .steps{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .step{padding:6px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);font-size:12px;cursor:pointer;user-select:none}
+    .step.active{border-color:rgba(124,92,255,.55);color:var(--text);background:rgba(124,92,255,.12)}
+
+    .row{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0}
+    @media (min-width: 700px){.row.two{grid-template-columns:1fr 1fr}}
+
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="number"], select, textarea{
+      width:100%; padding:11px 12px; border-radius:14px; border:1px solid var(--border);
+      background:rgba(0,0,0,.12); color:var(--text); outline:none;
+    }
+    textarea{min-height:92px;resize:vertical}
+    input[type="number"]{font-variant-numeric:tabular-nums}
+    .hint{color:var(--muted); font-size:12px; margin-top:6px}
+
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    button{
+      padding:10px 12px;border-radius:14px;border:1px solid var(--border);
+      background:rgba(255,255,255,.06); color:var(--text); cursor:pointer;
+    }
+    button.primary{background:linear-gradient(135deg, rgba(124,92,255,.95), rgba(32,211,194,.85)); border:none}
+    button.ghost{background:transparent}
+    button.danger{background:rgba(255,77,109,.12); border-color:rgba(255,77,109,.35)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+
+    .kpi{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width: 700px){.kpi{grid-template-columns: 1fr 1fr 1fr}}
+    .kpi .box{padding:12px;border:1px solid var(--border);border-radius:16px;background:rgba(255,255,255,.03)}
+    .kpi .num{font-size:20px;font-weight:900}
+    .kpi .lab{color:var(--muted);font-size:12px;margin-top:4px}
+
+    .table{width:100%;border-collapse:separate;border-spacing:0 10px}
+    .table th{color:var(--muted);font-size:12px;text-align:left;font-weight:600;padding:0 10px}
+    .table td{padding:12px 10px;background:rgba(255,255,255,.03);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+    .table tr td:first-child{border-left:1px solid var(--border);border-radius:14px 0 0 14px}
+    .table tr td:last-child{border-right:1px solid var(--border);border-radius:0 14px 14px 0}
+
+    .tag{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--border);background:rgba(255,255,255,.03)}
+    .tag.ok{border-color:rgba(43,227,123,.35);background:rgba(43,227,123,.10)}
+    .tag.warn{border-color:rgba(255,176,32,.35);background:rgba(255,176,32,.10)}
+    .tag.bad{border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.10)}
+
+    details{border:1px solid var(--border);border-radius:16px;padding:10px 12px;background:rgba(255,255,255,.02)}
+    details summary{cursor:pointer;color:var(--text);font-weight:650}
+    details p{color:var(--muted);margin:10px 0 0;font-size:13px}
+
+    .small{font-size:12px;color:var(--muted)}
+    .mono{font-family:var(--mono)}
+    .sep{height:1px;background:var(--border);margin:14px 0}
+
+    .toast{position:fixed;right:16px;bottom:16px;max-width:420px;padding:12px 14px;border-radius:16px;
+           border:1px solid var(--border);background:rgba(17,26,46,.95);box-shadow:var(--shadow);display:none}
+    .toast.show{display:block}
+    .toast .t{font-weight:700;margin-bottom:4px}
+    .toast .m{color:var(--muted);font-size:13px}
+
+    @media print{
+      body{background:white;color:black}
+      .card{box-shadow:none}
+      button,.step,.pill,.toast{display:none !important}
+      input,select,textarea{border:1px solid #ccc;color:black;background:white}
+      .table td{background:white}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>ilmpots — vérifier simplement sa déclaration</h1>
+        <div class="subtitle">
+          Cet outil vous guide avec des questions <b>très simples</b>, puis vous aide à comparer ce que vous pensez être juste (vos documents) avec ce qui est <b>pré‑rempli</b> sur la déclaration en ligne.
+          <br/>⚠️ Il ne remplace pas un conseil fiscal. Aucune donnée n’est envoyée sur Internet : tout reste sur votre ordinateur (stockage local du navigateur).
+        </div>
+      </div>
+      <div class="pill" title="Les données restent dans votre navigateur (localStorage)">
+        <span>🔒</span>
+        <span>Mode hors‑ligne</span>
+        <b class="mono">local</b>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card" id="wizard">
+        <div class="hd">
+          <h2>1) Le questionnaire (pas à pas)</h2>
+          <div class="steps" id="steps"></div>
+        </div>
+        <div class="bd" id="stepContent"></div>
+      </section>
+
+      <aside class="card">
+        <div class="hd">
+          <h2>2) Résultat & réconciliation</h2>
+          <div class="tag" id="saveState">Sauvegarde: <span class="mono">OK</span></div>
+        </div>
+        <div class="bd">
+          <div class="kpi">
+            <div class="box">
+              <div class="num" id="kpiLines">0</div>
+              <div class="lab">lignes à vérifier</div>
+            </div>
+            <div class="box">
+              <div class="num" id="kpiOk">0</div>
+              <div class="lab">sans écart (ou écart nul)</div>
+            </div>
+            <div class="box">
+              <div class="num" id="kpiWarn">0</div>
+              <div class="lab">écarts à regarder</div>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <details open>
+            <summary>Checklist de documents à préparer</summary>
+            <div id="docList" class="small" style="margin-top:10px"></div>
+          </details>
+
+          <div class="sep"></div>
+
+          <details open>
+            <summary>Table de comparaison (vos documents vs pré‑rempli)</summary>
+            <p>Astuce : sur le site, cherchez le « récapitulatif » ou « détail » des revenus pré‑remplis. Recopiez simplement les montants dans la colonne <b>Pré‑rempli</b>.</p>
+            <div style="overflow:auto">
+              <table class="table" id="reconTable">
+                <thead>
+                  <tr>
+                    <th>Ligne</th>
+                    <th>À quoi ça correspond (simple)</th>
+                    <th>Vos documents (€)</th>
+                    <th>Pré‑rempli (€)</th>
+                    <th>Écart</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+
+          <div class="btns">
+            <button class="primary" id="btnDownload">Télécharger mon rapport (.json)</button>
+            <button id="btnPrint">Imprimer / PDF</button>
+            <button class="ghost" id="btnReset">Tout effacer</button>
+          </div>
+
+          <div class="sep"></div>
+
+          <details>
+            <summary>Garde‑fous (ce que l’outil ne fait pas)</summary>
+            <p>
+              • Il ne se connecte pas à impots.gouv.fr et ne lit pas automatiquement vos données.<br/>
+              • Il vous aide à <b>repérer</b> les zones sensibles (revenus manquants, crédits/déductions oubliés, situation familiale…).<br/>
+              • En cas de situation complexe (international, plus‑values, BIC/BNC, LMNP…), demandez un avis professionnel.
+            </p>
+          </details>
+        </div>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <div class="t" id="toastT">Info</div>
+      <div class="m" id="toastM">…</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // --- Data model (simple, extensible) ---
+  // Each "line" is a thing we reconcile: a code (e.g., 1AJ), a plain description, and which docs to check.
+  const LINE_CATALOG = [
+    {id:'1AJ', group:'salaires', label:'Salaires / traitements (déclarant 1)', docs:['Bulletin de paie de décembre (ou cumul annuel)', 'Fiche fiscale / attestation annuelle employeur'], tip:'En pratique, comparez le montant annuel net imposable indiqué par votre employeur.'},
+    {id:'1BJ', group:'salaires', label:'Salaires / traitements (déclarant 2)', docs:['Bulletin de paie de décembre (ou cumul annuel)', 'Fiche fiscale / attestation annuelle employeur'], tip:'Si vous déclarez à deux (couple), chaque personne a sa ligne.'},
+    {id:'1AP', group:'pensions', label:'Pensions / retraites (déclarant 1)', docs:['Attestation annuelle caisse de retraite', 'Relevé fiscal (si fourni)'], tip:'Souvent pré‑rempli, mais vérifiez en cas de changement en cours d’année.'},
+    {id:'1BP', group:'pensions', label:'Pensions / retraites (déclarant 2)', docs:['Attestation annuelle caisse de retraite', 'Relevé fiscal (si fourni)'], tip:'Même logique que 1AP.'},
+    {id:'1CJ', group:'chomage', label:'Indemnités chômage / IJ (déclarant 1)', docs:['Attestation Pôle emploi / France Travail', 'Attestations IJ (CPAM, etc.)'], tip:'IJ maladie/maternité/accident peuvent apparaître ici selon les cas.'},
+    {id:'1DJ', group:'chomage', label:'Indemnités chômage / IJ (déclarant 2)', docs:['Attestation Pôle emploi / France Travail', 'Attestations IJ (CPAM, etc.)'], tip:'Vérifiez en cas de mi‑temps thérapeutique, congé mat, etc.'},
+
+    {id:'2TR', group:'banque', label:'Intérêts (livrets, comptes, obligations…)', docs:['IFU de votre banque', 'Relevés de compte (intérêts perçus)'], tip:'Les banques transmettent en général via l’IFU, mais pas toujours tout.'},
+    {id:'2DC', group:'banque', label:'Dividendes', docs:['IFU de votre banque'], tip:'Même source : IFU.'},
+    {id:'2BH', group:'banque', label:'Revenus soumis au PFU (flat tax) — récapitulatif', docs:['IFU de votre banque'], tip:'Cette zone sert souvent de synthèse sur le site.'},
+    {id:'2OP', group:'options', label:'Option barème (case 2OP)', docs:['IFU de votre banque', 'Votre TMI (tranche) estimée'], tip:'Si vous avez des revenus financiers, cette option peut changer le calcul.'},
+
+    {id:'3VG', group:'pv_mobilier', label:'Plus‑values mobilières (actions, ETF…)', docs:['IFU / relevés de cession', 'Historique de vente (courtier)'], tip:'Attention aux comptes titres, RSU, actions gratuites, etc.'},
+    {id:'3BN', group:'crypto', label:'Plus‑values crypto', docs:['Historique de transactions (plateforme)', 'Export CSV'], tip:'Même si la plateforme transmet parfois, ce n’est pas toujours complet.'},
+
+    {id:'4BA', group:'foncier', label:'Revenus fonciers (location) — micro-foncier', docs:['Quittances / loyers encaissés', 'Charges', 'Taxe foncière'], tip:'Si vous louez nu, vérifiez le régime (micro/réel).'},
+
+    {id:'6NS', group:'per', label:'Versements PER (déclarant 1)', docs:['Attestation de versement PER', 'Plafond disponible (avis N-1)'], tip:'Souvent oublié : recopier les montants dans les cases PER.'},
+    {id:'6NT', group:'per', label:'Versements PER (déclarant 2)', docs:['Attestation de versement PER', 'Plafond disponible (avis N-1)'], tip:'Même logique pour le 2e déclarant.'},
+
+    {id:'6GI', group:'pensions_alim', label:'Pension alimentaire versée (enfant majeur)', docs:['Justificatifs de versements', 'Jugement / accord (si applicable)'], tip:'Déduction possible si conditions remplies.'},
+    {id:'6GU', group:'pensions_alim', label:'Pension alimentaire versée (ex‑conjoint)', docs:['Justificatifs de versements', 'Jugement / accord'], tip:'Attention : règles spécifiques.'},
+
+    {id:'7UF', group:'dons', label:'Dons — "classiques" (associations…)', docs:['Reçus fiscaux de dons'], tip:'Gardez les reçus, même si vous ne les envoyez pas.'},
+    {id:'7VA', group:'dons', label:'Dons — aide aux personnes (taux majoré)', docs:['Reçus fiscaux de dons'], tip:'Ex : associations d’aide aux personnes en difficulté.'},
+
+    {id:'7DB', group:'service_domicile', label:'Emploi à domicile / services à la personne', docs:['Attestation fiscale (URSSAF / CESU / prestataire)'], tip:'Souvent un crédit d’impôt important.'},
+    {id:'7GA', group:'garde_enfants', label:'Garde d’enfants (moins de 6 ans)', docs:['Attestation crèche / assistante maternelle', 'Justificatifs de paiement'], tip:'Crédit d’impôt selon conditions et plafonds.'},
+
+    {id:'8TK', group:'comptes_etranger', label:'Comptes / crypto à l’étranger (déclaration annexe)', docs:['Liste des comptes, IBAN, pays, date d’ouverture', 'Infos plateformes crypto'], tip:'Important : l’oubli peut entraîner des amendes.'}
+  ];
+
+  const GROUPS = {
+    foyer: {title:'Votre foyer (simple)', desc:'Qui déclare avec qui ? Des changements cette année ?'},
+    revenus: {title:'Vos revenus (ce que vous avez touché)', desc:'Salaires, retraite, chômage, banque, location…'},
+    deductions: {title:'Déductions & crédits (ce qui peut réduire l’impôt)', desc:'PER, dons, garde d’enfants, emploi à domicile…'},
+    etranger: {title:'International / comptes à l’étranger', desc:'Uniquement si concerné.'},
+    reconciliation: {title:'Réconciliation', desc:'Comparez vos documents avec le pré‑rempli.'}
+  };
+
+  const STEPS = [
+    {key:'foyer', label:'Foyer'},
+    {key:'revenus', label:'Revenus'},
+    {key:'deductions', label:'Crédits'},
+    {key:'etranger', label:'Étranger'},
+    {key:'reconciliation', label:'Réconciliation'}
+  ];
+
+  const STORAGE_KEY = 'ilmpots_v1_state';
+
+  const state = loadState() || {
+    meta:{anneeRevenus:'2025', departement:'', notes:''},
+    foyer:{
+      situation:'celibataire',
+      declarationADeux:false,
+      changementSituation:false,
+      enfantCharge:false,
+      enfantMajeurRattache:false
+    },
+    revenus:{
+      salaires1:true,
+      salaires2:false,
+      pensions:false,
+      chomage:false,
+      banque:false,
+      pv_mobilier:false,
+      crypto:false,
+      foncier:false
+    },
+    deductions:{
+      per:false,
+      dons:false,
+      garde:false,
+      domicile:false,
+      pensionsAlim:false,
+      optionBarreme:false
+    },
+    etranger:{
+      comptes:false
+    },
+    recon:{
+      lines:{} // { '1AJ': {docs:123, pre:456} }
+    }
+  };
+
+  let currentStep = 0;
+
+  // --- UI refs ---
+  const stepsEl = document.getElementById('steps');
+  const stepContentEl = document.getElementById('stepContent');
+  const docListEl = document.getElementById('docList');
+  const reconTableBody = document.querySelector('#reconTable tbody');
+  const kpiLines = document.getElementById('kpiLines');
+  const kpiOk = document.getElementById('kpiOk');
+  const kpiWarn = document.getElementById('kpiWarn');
+  const saveStateTag = document.getElementById('saveState');
+
+  // Buttons
+  document.getElementById('btnDownload').addEventListener('click', downloadReport);
+  document.getElementById('btnPrint').addEventListener('click', ()=>window.print());
+  document.getElementById('btnReset').addEventListener('click', resetAll);
+
+  // --- Render ---
+  renderSteps();
+  renderStep();
+  renderRecon();
+  renderDocList();
+  computeKpis();
+
+  function renderSteps(){
+    stepsEl.innerHTML='';
+    STEPS.forEach((s, idx)=>{
+      const d=document.createElement('div');
+      d.className='step'+(idx===currentStep?' active':'');
+      d.textContent = (idx+1)+'. '+s.label;
+      d.addEventListener('click', ()=>{currentStep=idx; renderSteps(); renderStep();});
+      stepsEl.appendChild(d);
+    });
+  }
+
+  function renderStep(){
+    const key = STEPS[currentStep].key;
+    const g = GROUPS[key];
+
+    let html = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="small">${escapeHtml(g.desc||'')}</div>
+        </div>
+        <div class="small">Année des revenus : <b class="mono">${escapeHtml(state.meta.anneeRevenus||'')}</b></div>
+      </div>
+    `;
+
+    if(key==='foyer') html += stepFoyer();
+    if(key==='revenus') html += stepRevenus();
+    if(key==='deductions') html += stepDeductions();
+    if(key==='etranger') html += stepEtranger();
+    if(key==='reconciliation') html += stepRecap();
+
+    html += navButtons();
+
+    stepContentEl.innerHTML = html;
+
+    // attach handlers
+    attachCommonHandlers();
+  }
+
+  function navButtons(){
+    return `
+      <div class="btns">
+        <button ${currentStep===0?'disabled':''} id="prev">← Précédent</button>
+        <button class="primary" ${currentStep===STEPS.length-1?'disabled':''} id="next">Suivant →</button>
+      </div>
+    `;
+  }
+
+  function attachCommonHandlers(){
+    const prev=document.getElementById('prev');
+    const next=document.getElementById('next');
+    if(prev) prev.addEventListener('click', ()=>{currentStep=Math.max(0,currentStep-1); renderSteps(); renderStep();});
+    if(next) next.addEventListener('click', ()=>{currentStep=Math.min(STEPS.length-1,currentStep+1); renderSteps(); renderStep();});
+
+    // bind inputs with data-path
+    document.querySelectorAll('[data-path]').forEach(el=>{
+      el.addEventListener('change', (e)=>{
+        const path=e.target.getAttribute('data-path');
+        const value = (e.target.type==='checkbox') ? e.target.checked : e.target.value;
+        setByPath(state, path, value);
+
+        // small logic: when declarationADeux toggles, suggest salaires2.
+        if(path==='foyer.declarationADeux'){
+          state.revenus.salaires2 = !!value;
+        }
+
+        // if optionBarreme toggled, ensure 2OP in lines.
+        save();
+        renderRecon();
+        renderDocList();
+        computeKpis();
+        toast('Sauvegardé', 'Vos réponses ont été enregistrées sur cet appareil.');
+      });
+    });
+
+    // bind number inputs for recon table inside reconciliation step
+    document.querySelectorAll('[data-line][data-col]').forEach(el=>{
+      el.addEventListener('input', (e)=>{
+        const line=e.target.getAttribute('data-line');
+        const col=e.target.getAttribute('data-col');
+        const raw=e.target.value;
+        const v = (raw===''? null : Number(raw));
+        if(!state.recon.lines[line]) state.recon.lines[line]={docs:null, pre:null};
+        state.recon.lines[line][col]=Number.isFinite(v)? v : null;
+        save();
+        renderRecon();
+        renderDocList();
+        computeKpis();
+      });
+    });
+
+    const notesEl=document.getElementById('notes');
+    if(notesEl){
+      notesEl.addEventListener('input',(e)=>{
+        state.meta.notes = e.target.value;
+        save();
+      });
+    }
+  }
+
+  function stepFoyer(){
+    return `
+      <div class="row two" style="margin-top:12px">
+        <div>
+          <label>Année des revenus (ex: 2025)</label>
+          <input type="text" data-path="meta.anneeRevenus" value="${escapeHtml(state.meta.anneeRevenus||'')}" placeholder="2025" />
+          <div class="hint">C’est l’année des revenus que vous déclarez (souvent N-1).</div>
+        </div>
+        <div>
+          <label>Département (si vous voulez noter le délai / contexte)</label>
+          <input type="text" data-path="meta.departement" value="${escapeHtml(state.meta.departement||'')}" placeholder="ex: 92" />
+          <div class="hint">Optionnel.</div>
+        </div>
+      </div>
+
+      <div class="row two">
+        <div>
+          <label>Votre situation (simple)</label>
+          <select data-path="foyer.situation">
+            ${opt('celibataire','Célibataire', state.foyer.situation)}
+            ${opt('couple','En couple (marié / pacsé)', state.foyer.situation)}
+            ${opt('separe','Séparé / divorcé', state.foyer.situation)}
+            ${opt('veuf','Veuf / veuve', state.foyer.situation)}
+          </select>
+          <div class="hint">Si vous hésitez : choisissez ce qui ressemble le plus à votre cas.</div>
+        </div>
+        <div>
+          <label>Déclarez‑vous à deux sur la même déclaration ?</label>
+          <div class="row">
+            <div class="pill" style="justify-content:space-between">
+              <span>👥 Oui, on fait une déclaration commune</span>
+              <input type="checkbox" data-path="foyer.declarationADeux" ${state.foyer.declarationADeux?'checked':''} />
+            </div>
+          </div>
+          <div class="hint">Si oui : il y a souvent des lignes pour « déclarant 1 » et « déclarant 2 ».</div>
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>🔁 Changement cette année ? (mariage, PACS, séparation, décès, naissance…)</span>
+          <input type="checkbox" data-path="foyer.changementSituation" ${state.foyer.changementSituation?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>👶 Enfant(s) à charge ?</span>
+          <input type="checkbox" data-path="foyer.enfantCharge" ${state.foyer.enfantCharge?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="pill" style="justify-content:space-between">
+          <span>🎓 Enfant majeur étudiant à rattacher (18–25 ans en études) ?</span>
+          <input type="checkbox" data-path="foyer.enfantMajeurRattache" ${state.foyer.enfantMajeurRattache?'checked':''} />
+        </div>
+        <div class="hint">Si vous ne savez pas : laissez décoché, vous pourrez le noter dans « Notes ».</div>
+      </div>
+
+      <details>
+        <summary>Pourquoi ces questions ?</summary>
+        <p>
+          Beaucoup d’erreurs viennent d’un changement de situation familiale ou du rattachement d’un enfant majeur. Notez tout changement : cela peut modifier le quotient familial et des cases à cocher.
+        </p>
+      </details>
+
+      <div class="row" style="margin-top:12px">
+        <div>
+          <label>Notes (optionnel)</label>
+          <textarea id="notes" placeholder="Ex : j'ai changé d'employeur en octobre ; j'ai eu des indemnités journalières ; j'ai vendu des actions…">${escapeHtml(state.meta.notes||'')}</textarea>
+          <div class="hint">Écrivez ici ce que vous voulez vous rappeler au moment de vérifier sur le site.</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function stepRevenus(){
+    return `
+      <div class="row" style="margin-top:12px">
+        <div class="small">Cochez uniquement ce qui vous concerne. Si vous hésitez, cochez : on vérifiera, puis vous pourrez décocher.</div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>💼 J’ai eu un salaire (emploi) — déclarant 1</span>
+          <input type="checkbox" data-path="revenus.salaires1" ${state.revenus.salaires1?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>💼 Salaire — déclarant 2</span>
+          <input type="checkbox" data-path="revenus.salaires2" ${state.revenus.salaires2?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>👵 Retraite / pension</span>
+          <input type="checkbox" data-path="revenus.pensions" ${state.revenus.pensions?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>🧾 Chômage / indemnités journalières (maladie, maternité…)</span>
+          <input type="checkbox" data-path="revenus.chomage" ${state.revenus.chomage?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>🏦 J’ai eu des revenus de banque (intérêts/dividendes…)</span>
+          <input type="checkbox" data-path="revenus.banque" ${state.revenus.banque?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>📈 J’ai vendu des actions/ETF (plus‑value possible)</span>
+          <input type="checkbox" data-path="revenus.pv_mobilier" ${state.revenus.pv_mobilier?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>🪙 Crypto : j’ai vendu/échangé des cryptos (plus‑value possible)</span>
+          <input type="checkbox" data-path="revenus.crypto" ${state.revenus.crypto?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>🏠 Location : j’ai touché des loyers (logement, garage…)</span>
+          <input type="checkbox" data-path="revenus.foncier" ${state.revenus.foncier?'checked':''} />
+        </div>
+      </div>
+
+      <details>
+        <summary>Conseil simple : le pré‑rempli n’est pas toujours complet</summary>
+        <p>
+          Certaines informations sont transmises automatiquement (salaires, IFU de banque…), mais d’autres peuvent être absentes ou partielles (PER, crédits d’impôts, comptes à l’étranger, plateformes…). L’objectif ici est juste de ne rien oublier.
+        </p>
+      </details>
+    `;
+  }
+
+  function stepDeductions(){
+    return `
+      <div class="row" style="margin-top:12px">
+        <div class="small">Ces éléments peuvent réduire l’impôt. Cochez ce qui vous concerne.</div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>🧳 J’ai versé sur un PER (épargne retraite)</span>
+          <input type="checkbox" data-path="deductions.per" ${state.deductions.per?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>❤️ J’ai fait des dons à des associations</span>
+          <input type="checkbox" data-path="deductions.dons" ${state.deductions.dons?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>👶 Garde d’enfants (crèche, nounou…)</span>
+          <input type="checkbox" data-path="deductions.garde" ${state.deductions.garde?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>🧹 Emploi à domicile (CESU, ménage, soutien scolaire…)</span>
+          <input type="checkbox" data-path="deductions.domicile" ${state.deductions.domicile?'checked':''} />
+        </div>
+      </div>
+
+      <div class="row two">
+        <div class="pill" style="justify-content:space-between">
+          <span>💸 Pension alimentaire versée (ex‑conjoint, enfant majeur…)</span>
+          <input type="checkbox" data-path="deductions.pensionsAlim" ${state.deductions.pensionsAlim?'checked':''} />
+        </div>
+        <div class="pill" style="justify-content:space-between">
+          <span>⚖️ J’ai des revenus financiers et je veux regarder l’option "barème" (case 2OP)</span>
+          <input type="checkbox" data-path="deductions.optionBarreme" ${state.deductions.optionBarreme?'checked':''} />
+        </div>
+      </div>
+
+      <details>
+        <summary>Ce qu’on vérifie en priorité</summary>
+        <p>
+          Les oublis fréquents : PER, crédits d’impôt (garde, domicile), dons. Si quelque chose n’est pas pré‑rempli, il faut parfois l’ajouter.
+        </p>
+      </details>
+    `;
+  }
+
+  function stepEtranger(){
+    return `
+      <div class="row" style="margin-top:12px">
+        <div class="pill" style="justify-content:space-between">
+          <span>🌍 J’ai (ou j’ai eu) un compte bancaire / compte-titres / plateforme crypto à l’étranger</span>
+          <input type="checkbox" data-path="etranger.comptes" ${state.etranger.comptes?'checked':''} />
+        </div>
+        <div class="hint">Si vous ne savez pas : un compte chez une banque/courtier non‑français peut être concerné.</div>
+      </div>
+
+      <details>
+        <summary>Pourquoi c’est important ?</summary>
+        <p>
+          La déclaration de comptes à l’étranger est souvent oubliée. Le but ici est de vous faire penser à vérifier cette section si vous avez un compte hors de France.
+        </p>
+      </details>
+    `;
+  }
+
+  function stepRecap(){
+    const selectedLines = computeSelectedLines();
+    const count = selectedLines.length;
+
+    return `
+      <div class="row" style="margin-top:12px">
+        <div class="small">
+          Voici les lignes que l’outil vous propose de contrôler (<b>${count}</b>). Remplissez :
+          <ul>
+            <li><b>Vos documents</b> : ce que vous trouvez sur vos justificatifs (fiches, IFU, attestations…)</li>
+            <li><b>Pré‑rempli</b> : ce qui apparaît sur la déclaration en ligne (copier/coller le montant)</li>
+          </ul>
+          Si vous n’avez pas le chiffre : laissez vide, ce n’est pas bloquant.
+        </div>
+      </div>
+
+      <div class="sep"></div>
+      ${renderReconInputs(selectedLines)}
+    `;
+  }
+
+  function renderReconInputs(lines){
+    if(lines.length===0){
+      return `<div class="tag warn">Aucune ligne sélectionnée — revenez aux étapes « Revenus » / « Crédits »</div>`;
+    }
+
+    return `
+      <div style="overflow:auto">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Ligne</th>
+              <th>Explication simple</th>
+              <th>Vos documents (€)</th>
+              <th>Pré‑rempli (€)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lines.map(l=>{
+              const rec = state.recon.lines[l.id] || {docs:null, pre:null};
+              const dv = (rec.docs===null || rec.docs===undefined) ? '' : String(rec.docs);
+              const pv = (rec.pre===null || rec.pre===undefined) ? '' : String(rec.pre);
+              return `
+                <tr>
+                  <td><span class="mono"><b>${escapeHtml(l.id)}</b></span></td>
+                  <td>
+                    ${escapeHtml(l.label)}
+                    <div class="hint">${escapeHtml(l.tip||'')}</div>
+                  </td>
+                  <td><input type="number" step="0.01" inputmode="decimal" data-line="${escapeHtml(l.id)}" data-col="docs" value="${escapeHtml(dv)}" placeholder="ex: 45000"/></td>
+                  <td><input type="number" step="0.01" inputmode="decimal" data-line="${escapeHtml(l.id)}" data-col="pre" value="${escapeHtml(pv)}" placeholder="ex: 45000"/></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <details>
+        <summary>Une méthode ultra simple pour vérifier (en 10 minutes)</summary>
+        <p>
+          1) Prenez vos documents clés : fiche fiscale employeur, IFU banque, attestations (PER, dons, garde, domicile…).<br/>
+          2) Sur le site des impôts, ouvrez le détail des montants pré‑remplis.<br/>
+          3) Pour chaque ligne ci‑dessus : comparez. Un écart ≠ 0 → à comprendre (erreur, oubli, règle particulière…).
+        </p>
+      </details>
+    `;
+  }
+
+  function computeSelectedLines(){
+    const wanted = new Set();
+
+    // revenus
+    if(state.revenus.salaires1) wanted.add('1AJ');
+    if(state.revenus.salaires2) wanted.add('1BJ');
+    if(state.revenus.pensions){ wanted.add('1AP'); if(state.foyer.declarationADeux) wanted.add('1BP'); }
+    if(state.revenus.chomage){ wanted.add('1CJ'); if(state.foyer.declarationADeux) wanted.add('1DJ'); }
+    if(state.revenus.banque){ wanted.add('2TR'); wanted.add('2DC'); wanted.add('2BH'); }
+    if(state.revenus.pv_mobilier) wanted.add('3VG');
+    if(state.revenus.crypto) wanted.add('3BN');
+    if(state.revenus.foncier) wanted.add('4BA');
+
+    // deductions
+    if(state.deductions.per){ wanted.add('6NS'); if(state.foyer.declarationADeux) wanted.add('6NT'); }
+    if(state.deductions.dons){ wanted.add('7UF'); wanted.add('7VA'); }
+    if(state.deductions.domicile){ wanted.add('7DB'); }
+    if(state.deductions.garde){ wanted.add('7GA'); }
+    if(state.deductions.pensionsAlim){ wanted.add('6GI'); wanted.add('6GU'); }
+    if(state.deductions.optionBarreme){ wanted.add('2OP'); }
+
+    // foreign
+    if(state.etranger.comptes){ wanted.add('8TK'); }
+
+    // Map to objects
+    const lines = Array.from(wanted)
+      .map(id=>LINE_CATALOG.find(x=>x.id===id))
+      .filter(Boolean)
+      .sort((a,b)=>a.id.localeCompare(b.id));
+
+    return lines;
+  }
+
+  function renderRecon(){
+    const lines = computeSelectedLines();
+    reconTableBody.innerHTML='';
+
+    lines.forEach(l=>{
+      const rec = state.recon.lines[l.id] || {docs:null, pre:null};
+      const diff = (isNum(rec.docs) && isNum(rec.pre)) ? (rec.docs - rec.pre) : null;
+
+      const status = computeStatus(diff);
+      const tr=document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="mono"><b>${escapeHtml(l.id)}</b></span></td>
+        <td>${escapeHtml(l.label)}</td>
+        <td class="mono">${fmt(rec.docs)}</td>
+        <td class="mono">${fmt(rec.pre)}</td>
+        <td class="mono">${diff===null?'—':fmt(diff)}</td>
+        <td>${statusTag(status)}</td>
+      `;
+      reconTableBody.appendChild(tr);
+    });
+
+    save();
+  }
+
+  function computeKpis(){
+    const lines = computeSelectedLines();
+    let ok=0, warn=0;
+    lines.forEach(l=>{
+      const rec=state.recon.lines[l.id]||{};
+      const diff = (isNum(rec.docs) && isNum(rec.pre)) ? (rec.docs - rec.pre) : null;
+      const status=computeStatus(diff);
+      if(status==='ok') ok++;
+      if(status==='warn'||status==='bad') warn++;
+    });
+    kpiLines.textContent=String(lines.length);
+    kpiOk.textContent=String(ok);
+    kpiWarn.textContent=String(warn);
+  }
+
+  function renderDocList(){
+    const lines = computeSelectedLines();
+    const docs = new Map();
+
+    // From lines
+    lines.forEach(l=>{
+      (l.docs||[]).forEach(d=>docs.set(d,true));
+    });
+
+    // Extra reminders based on foyer answers
+    if(state.foyer.changementSituation) docs.set('Justificatif du changement de situation (acte, jugement, etc.)', true);
+    if(state.foyer.enfantCharge) docs.set('Attestations / justificatifs enfants (garde, scolarité selon cas)', true);
+    if(state.foyer.enfantMajeurRattache) docs.set('Certificat de scolarité (si rattachement enfant majeur)', true);
+
+    // From internal HR mention (generic) — but not linked here.
+    if(state.revenus.salaires1 || state.revenus.salaires2) docs.set('Accès à votre coffre-fort (Digiposte/équivalent) où se trouve la fiche fiscale, si applicable', true);
+
+    const list = Array.from(docs.keys());
+    if(list.length===0){
+      docListEl.innerHTML = '<span class="tag warn">Aucune checklist — cochez des éléments dans le questionnaire.</span>';
+      return;
+    }
+
+    docListEl.innerHTML = '<ul style="margin:0; padding-left:18px">' +
+      list.map(x=>`<li>${escapeHtml(x)}</li>`).join('') +
+      '</ul>';
+  }
+
+  // --- Helpers ---
+  function isNum(v){return typeof v==='number' && Number.isFinite(v)}
+  function fmt(v){
+    if(!isNum(v)) return '—';
+    const s = v.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    return s;
+  }
+
+  function computeStatus(diff){
+    if(diff===null) return 'na';
+    const ad=Math.abs(diff);
+    if(ad<0.01) return 'ok';
+    if(ad<=50) return 'warn';
+    return 'bad';
+  }
+  function statusTag(s){
+    if(s==='ok') return '<span class="tag ok">OK</span>';
+    if(s==='warn') return '<span class="tag warn">Petit écart</span>';
+    if(s==='bad') return '<span class="tag bad">Écart important</span>';
+    return '<span class="tag">À compléter</span>';
+  }
+
+  function opt(val,label,cur){
+    return `<option value="${escapeHtml(val)}" ${val===cur?'selected':''}>${escapeHtml(label)}</option>`;
+  }
+
+  function setByPath(obj, path, value){
+    const parts = path.split('.');
+    let cur=obj;
+    for(let i=0;i<parts.length-1;i++){
+      const k=parts[i];
+      if(!(k in cur)) cur[k]={};
+      cur=cur[k];
+    }
+    cur[parts[parts.length-1]] = value;
+  }
+
+  function loadState(){
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){
+      return null;
+    }
+  }
+
+  function save(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      saveStateTag.className='tag ok';
+      saveStateTag.innerHTML='Sauvegarde: <span class="mono">OK</span>';
+    }catch(e){
+      saveStateTag.className='tag bad';
+      saveStateTag.innerHTML='Sauvegarde: <span class="mono">ERREUR</span>';
+    }
+  }
+
+  function resetAll(){
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+
+  function downloadReport(){
+    const lines = computeSelectedLines();
+    const report = {
+      generatedAt: new Date().toISOString(),
+      meta: state.meta,
+      foyer: state.foyer,
+      revenus: state.revenus,
+      deductions: state.deductions,
+      etranger: state.etranger,
+      reconciliation: lines.map(l=>{
+        const rec=state.recon.lines[l.id]||{docs:null,pre:null};
+        const diff = (isNum(rec.docs) && isNum(rec.pre)) ? (rec.docs - rec.pre) : null;
+        return {line:l.id, description:l.label, docs:rec.docs, prefilled:rec.pre, diff:diff, status:computeStatus(diff)};
+      })
+    };
+
+    const blob = new Blob([JSON.stringify(report, null, 2)], {type:'application/json'});
+    const a=document.createElement('a');
+    const safeYear = (state.meta.anneeRevenus||'').toString().replace(/[^0-9]/g,'') || 'annee';
+    a.href=URL.createObjectURL(blob);
+    a.download=`ilmpots_rapport_${safeYear}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+    toast('Téléchargé', 'Un fichier .json a été généré avec votre réconciliation.');
+  }
+
+  function toast(title, msg){
+    const t=document.getElementById('toast');
+    document.getElementById('toastT').textContent=title;
+    document.getElementById('toastM').textContent=msg;
+    t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 2600);
+  }
+
+  function escapeHtml(str){
+    return String(str??'')
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;');
+  }
+})();
+</script>
+</body>
+</html>
