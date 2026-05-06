@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Evaluation annuelle</title>
+    <style>
+        body { font-family: Arial; margin: 40px; background: #f5f7fa; }
+        h1, h2 { color: #2c3e50; }
+        .section { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; }
+        textarea, input { width: 100%; padding: 8px; margin-top: 8px; margin-bottom: 15px; }
+        button { padding: 10px 20px; background: #2c3e50; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<h1>Evaluation annuelle</h1>
+
+<div class="section">
+    <h2>Informations générales</h2>
+    Nom du collaborateur:
+    <input type="text" placeholder="Employee Name">
+    Grade actuel:
+    <input type="text" placeholder="Current Grade">
+    Grade cible:
+    <input type="text" placeholder="Target Grade">
+    Horizon (années):
+    <input type="number" placeholder="X">
+</div>
+
+<div class="section">
+    <h2>Sources</h2>
+    Nom du fichier - Evaluation N-1:
+    <input type="text">
+    Nom du fichier - Objectifs N:
+    <input type="text">
+</div>
+
+<div class="section">
+    <h2>Feedback des Chefs de projet</h2>
+    <p>Renseigner un feedback par mission :</p>
+    <textarea rows="6" placeholder="Mission / Rôle / Points forts / Axes d'amélioration / Exemples concrets"></textarea>
+</div>
+
+<div class="section">
+    <h2>1. Attentes de l'année précédente</h2>
+    <textarea rows="5" placeholder="Quels objectifs avaient été fixés ? Quelles attentes liées au grade ?"></textarea>
+</div>
+
+<div class="section">
+    <h2>2. Activités & réalisations</h2>
+    <textarea rows="5" placeholder="Projets, rôles, livrables majeurs"></textarea>
+</div>
+
+<div class="section">
+    <h2>3. Forces</h2>
+    <textarea rows="5" placeholder="Compétences, comportements, expertises avec exemples"></textarea>
+</div>
+
+<div class="section">
+    <h2>4. Axes de développement</h2>
+    <textarea rows="5" placeholder="Points d'amélioration (récurrent / urgent) avec exemples"></textarea>
+</div>
+
+<div class="section">
+    <h2>5. Synthèse (1 phrase)</h2>
+    <textarea rows="2" placeholder="Résumé global de la performance"></textarea>
+</div>
+
+<div class="section">
+    <h2>6. Evaluation vs grade</h2>
+    <textarea rows="4" placeholder="Positionnement vs Wavestone Horizon"></textarea>
+</div>
+
+<div class="section">
+    <h2>7. Priorités pour l'année prochaine</h2>
+    <textarea rows="5" placeholder="3 priorités + actions concrètes"></textarea>
+</div>
+
+<div class="section">
+    <h2>Génération du contenu</h2>
+    <p>Une fois rempli, copier les éléments pour générer automatiquement votre évaluation avec un LLM.</p>
+    <button onclick="alert('Copiez les réponses et utilisez-les dans votre prompt')">Valider</button>
+</div>
+
+</body>
+</html>
